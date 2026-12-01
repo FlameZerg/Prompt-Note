@@ -9,6 +9,7 @@ import WorkspaceToolbar from './components/WorkspaceToolbar';
 import CategoryDialog from './components/CategoryDialog';
 import Dialog from './components/Dialog';
 import Settings from './components/Settings';
+import SharedLibrary from './components/SharedLibrary';
 import { useLibrary } from './hooks/useLibrary';
 import { usePreferences } from './hooks/usePreferences';
 import { useToast } from './hooks/useToast';
@@ -31,6 +32,7 @@ export default function App() {
   const [categoryEditor, setCategoryEditor] = useState<{ category: Category | null } | null>(null);
   const [deletion, setDeletion] = useState<{ kind: 'prompt' | 'category'; id: string } | null>(null);
   const [settings, setSettings] = useState(false);
+  const [sharedLibrary, setSharedLibrary] = useState(false);
   const trayQueue = useRef(Promise.resolve());
   const visible = categoryId ? filterPrompts(library.prompts, categoryId, search, favorites) : [];
   const allInCategory = categoryId ? filterPrompts(library.prompts, categoryId, '', false) : [];
@@ -91,6 +93,7 @@ export default function App() {
   const pageStyle: CSSProperties & { '--page-zoom': number } = { zoom: prefs.zoom, height: `${100 / prefs.zoom}dvh`, '--page-zoom': prefs.zoom };
   return <div className="app-shell" style={pageStyle}>
     <Sidebar library={library} categoryId={categoryId} t={t} language={prefs.language} theme={prefs.theme}
+      onShared={() => setSharedLibrary(true)} sharedDisabled={loading || loadError || busy}
       onTheme={() => prefs.setTheme(value => value === 'light' ? 'dark' : 'light')}
       onSelect={selectCategory} onNew={() => setEditor({ prompt: null })} onCategory={() => setCategoryEditor({ category: null })}
       onLanguage={() => {
@@ -139,7 +142,8 @@ export default function App() {
         </div>
       </footer>
     </main>
-    {editor && !loading && !loadError && <PromptEditor prompt={editor.prompt} categoryId={categoryId ?? 'general'} categories={library.categories} t={t} onClose={() => setEditor(null)} onSave={save} />}
+    {editor && !loading && !loadError && <PromptEditor prompt={editor.prompt} categoryId={categoryId ?? 'general'} categories={library.categories} sharedPrompts={library.sharedPrompts} t={t} onClose={() => setEditor(null)} onSave={save} />}
+    {sharedLibrary && !loading && !loadError && <SharedLibrary library={library} t={t} busy={busy} onClose={() => setSharedLibrary(false)} onCommit={commit} />}
     {categoryEditor && <CategoryDialog category={categoryEditor.category} categories={library.categories} t={t} onClose={() => setCategoryEditor(null)}
       onSave={name => commit({ kind: 'saveCategory', id: categoryEditor.category?.id ?? null, name }, categoryEditor.category ? t.categoryRenamed : t.categoryCreated)} />}
     {deletion && <Dialog heading={deletion.kind === 'prompt' ? t.deletePrompt : t.deleteCategory} closeLabel={t.close} busy={busy} onClose={() => setDeletion(null)}>

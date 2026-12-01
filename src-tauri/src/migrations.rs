@@ -28,6 +28,7 @@ async fn migrate(pool: &SqlitePool) -> Result<(), MigrateError> {
     let migrations = vec![
         historical_migration(1, "create initial tables", include_str!("../db/schema.sql"), &applied)?,
         historical_migration(2, "isolated projects and prompt order", include_str!("../db/002_categories.sql"), &applied)?,
+        historical_migration(3, "shared prompt references", include_str!("../db/003_shared_prompts.sql"), &applied)?,
     ];
     let migrator = Migrator::new(MigrationList(migrations)).await?;
     // 脏版本、未知版本与校验和仍由 SQLx 严格检查，每次迁移保留原有事务语义。

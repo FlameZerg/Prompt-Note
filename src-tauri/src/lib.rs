@@ -4,6 +4,7 @@ mod tray;
 mod window;
 mod migrations;
 mod startup;
+mod shared;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {

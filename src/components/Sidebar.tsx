@@ -1,4 +1,4 @@
-import { ArrowUpRight, Folder, FolderOpen, Languages, LayoutDashboard, Moon, Plus, Settings, Sun } from 'lucide-react';
+import { ArrowUpRight, BookOpen, Folder, FolderOpen, Languages, LayoutDashboard, Moon, Plus, Settings, Sun } from 'lucide-react';
 import type { Library, Language, Theme } from '../types';
 import type { Messages } from '../locales/zh';
 import { useMemo } from 'react';
@@ -7,8 +7,9 @@ interface Props {
   library: Library; categoryId: string | null; language: Language; theme: Theme; t: Messages;
   onSelect: (id: string | null) => void; onNew: () => void; onCategory: () => void;
   onLanguage: () => void; onTheme: () => void; onSettings: () => void;
+  onShared: () => void; sharedDisabled: boolean;
 }
-export default function Sidebar({ library, categoryId, language, theme, t, onSelect, onNew, onCategory, onLanguage, onTheme, onSettings }: Props) {
+export default function Sidebar({ library, categoryId, language, theme, t, onSelect, onNew, onCategory, onLanguage, onTheme, onSettings, onShared, sharedDisabled }: Props) {
   const promptsByCategory = useMemo(() => groupPromptsByCategory(library.prompts), [library.prompts]);
   const ThemeIcon = theme === 'light' ? Sun : Moon;
   const themeAction = theme === 'light' ? t.switchToDarkTheme : t.switchToLightTheme;
@@ -32,6 +33,9 @@ export default function Sidebar({ library, categoryId, language, theme, t, onSel
       })}</div>
     </nav>
     <footer className="sidebar-footer">
+      <button className="nav-item" disabled={sharedDisabled} onClick={onShared} aria-label={t.sharedLibraries} title={t.sharedLibraries}>
+        <BookOpen size={18} aria-hidden="true" /><span>{t.sharedLibraries}</span>
+      </button>
       <button className="nav-item" onClick={onTheme} aria-label={themeAction} title={themeAction}>
         <ThemeIcon size={18} aria-hidden="true" /><span>{theme === 'light' ? t.lightTheme : t.darkTheme}</span>
       </button>

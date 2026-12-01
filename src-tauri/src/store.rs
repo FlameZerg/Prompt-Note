@@ -8,11 +8,17 @@ use uuid::Uuid;
 #[path = "store_tests.rs"]
 mod tests;
 
+#[cfg(test)]
+#[path = "shared_tests.rs"]
+mod shared_tests;
+
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Action {
     #[serde(rename_all = "camelCase")]
-    SavePrompt { id: Option<String>, content: String, tags: Vec<String>, category_ids: Vec<String> },
+    SavePrompt { id: Option<String>, content: String, tags: Vec<String>, category_ids: Vec<String>, #[serde(default)] shared: Option<crate::shared::Reference> },
+    SaveSharedPrompt { id: Option<String>, name: String, content: String, revision: Option<i64> },
+    DeleteSharedPrompt { id: String },
     DeletePrompt { id: String },
     ToggleFavorite { id: String },
     #[serde(rename_all = "camelCase")]
@@ -42,8 +48,16 @@ async fn apply(pool: &SqlitePool, action: Action) -> Result<(), String> {
     let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
     let result: Result<(), sqlx::Error> = async {
         match action {
-            Action::SavePrompt { id, content, tags, category_ids } => {
-                save_prompt(&mut tx, id, content, tags, category_ids).await?;
+            Action::SavePrompt { id, content, tags, category_ids, shared } => {
+                save_prompt(&mut tx, id, content, tags, category_ids, shared).await?;
+            }
+            Action::SaveSharedPrompt { id, name, content, revision } => {
+                crate::shared::save(&mut tx, id, name, content, revision).await?;
+            }
+            Action::DeleteSharedPrompt { id } => {
+                // 外键级联仅删除引用，保留各条提示词当前的完整正文。
+                let changed = sqlx::query("DELETE FROM shared_prompts WHERE id=?").bind(id).execute(&mut *tx).await?;
+                if changed.rows_affected() != 1 { return Err(sqlx::Error::RowNotFound); }
             }
             Action::DeletePrompt { id } => {
                 sqlx::query("DELETE FROM prompt_tags WHERE prompt_id=?").bind(&id).execute(&mut *tx).await?;
@@ -102,13 +116,14 @@ async fn apply(pool: &SqlitePool, action: Action) -> Result<(), String> {
 
 // 提示词保存独立成一个事务内操作，避免动作分发函数承载关系构建细节。
 async fn save_prompt(connection: &mut sqlx::SqliteConnection, id: Option<String>,
-    content: String, tags: Vec<String>, category_ids: Vec<String>) -> Result<(), sqlx::Error> {
+    content: String, tags: Vec<String>, category_ids: Vec<String>, shared: Option<crate::shared::Reference>) -> Result<(), sqlx::Error> {
     if content.trim().is_empty() || content.chars().count() > 100_000
         || category_ids.is_empty() || category_ids.len() > 200
         // 标签不限制字数，与前端一致保留数量和非空校验。
         || tags.len() > 20 || tags.iter().any(|t| t.trim().is_empty()) {
         return Err(sqlx::Error::Protocol("提示词输入无效".into()));
     }
+    if let Some(reference) = &shared { crate::shared::validate(connection, &content, reference).await?; }
     let categories: std::collections::BTreeSet<_> = category_ids.into_iter().collect();
     let existing = if let Some(ref prompt_id) = id {
         Some(sqlx::query("SELECT category_id, is_favorite FROM prompts WHERE id=?")
@@ -133,6 +148,8 @@ async fn save_prompt(connection: &mut sqlx::SqliteConnection, id: Option<String>
             sqlx::query("INSERT INTO prompts(id,content,category_id,position,is_favorite,created_at,updated_at) VALUES(?,?,?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'),strftime('%Y-%m-%dT%H:%M:%fZ','now'))")
                 .bind(&prompt_id).bind(&content).bind(category).bind(position).bind(favorite).execute(&mut *connection).await?;
         }
+        // 跨分类副本使用独立引用行；仅共享库更新才会共同替换共享片段。
+        crate::shared::attach(connection, &prompt_id, shared.as_ref()).await?;
         for tag in &tags {
             let name = tag.trim();
             let found: Option<String> = sqlx::query_scalar("SELECT id FROM tags WHERE name=? LIMIT 1")
