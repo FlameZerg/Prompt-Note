@@ -25,9 +25,14 @@ tauri-plugin-sql = { version = "2.6.0", features = ["sqlite"] }
 uuid = { version = "1.29.2", features = ["v7"] }
 tauri-plugin-clipboard-manager = "2.5.0"
 tauri-plugin-single-instance = "2.5.5"
+tauri-plugin-window-state = "=2.5.0"
 enigo = "0.6.1"
 # 与官方 SQL 插件使用相同的 sqlx 主次版本，避免 SQLite 链接冲突。
 sqlx = { version = "0.8.6", default-features = false, features = ["sqlite", "runtime-tokio"] }
+
+[target.'cfg(windows)'.dependencies]
+# 仅在首次显示期间控制主窗口的桌面合成和过渡动画。
+windows = { version = "0.62.2", features = ["Win32_Graphics_Dwm"] }
 
 [features]
 # This feature is used for production builds or when `devPath` points to the filesystem

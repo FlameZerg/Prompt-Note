@@ -1,5 +1,17 @@
 import type { Messages } from './zh';
 const en: Messages = {
+  sharedLibraries: 'Shared prompt libraries', sharedNone: 'None', sharedNew: 'New shared library', sharedEdit: 'Edit shared library',
+  sharedName: 'Library name', sharedSave: 'Save shared library', sharedSaved: 'Shared library saved; linked prompts updated',
+  sharedDeleted: 'Shared library deleted; content preserved', sharedDelete: 'Delete shared library?', sharedUsage: 'Linked prompts',
+  sharedEmpty: 'No shared libraries yet. Create one to use it in prompts across all projects.',
+  sharedManageHint: 'Maintain reusable content in one place. Each prompt can link to one shared library.',
+  sharedInsertHint: 'Insert at the text cursor, replacing any selected text. Replacing the entire prompt removes the link.',
+  sharedLinkedHint: 'The highlight marks shared content. Local edits affect this prompt only. Switching libraries or choosing None replaces or removes the whole shared segment.',
+  sharedRange: 'Shared character range', sharedUpdateHint: 'Saving updates all linked segments and overwrites their local edits. Other text is preserved.',
+  sharedEmptySegment: 'The shared segment is empty but still linked. The next library save restores it at this position.',
+  sharedDeleteHint: 'Deleting removes all links and keeps each prompt’s current shared segment as ordinary text. This cannot be undone.',
+  sharedNameRequired: 'Enter a library name of 1–80 characters.', sharedDuplicate: 'A shared library with that name already exists.',
+  sharedSaveFailed: 'Save failed: duplicate name, changed library revision, or a resulting prompt exceeds 100,000 characters. Check and retry; reopen if the revision changed.',
   brandDescription: 'Good prompts. Always at hand.',
   workspace: 'My workspace', projects: 'Projects', allProjects: 'All projects',
   newPrompt: 'New prompt', newCategory: 'New project', favorites: 'Favorites only',

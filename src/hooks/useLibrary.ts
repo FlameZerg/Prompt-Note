@@ -5,7 +5,7 @@ import type { Library, LibraryAction } from '../types';
 import type { Messages } from '../locales/zh';
 
 export function useLibrary(t: Messages) {
-  const [library, setLibrary] = useState<Library>({ prompts: [], categories: [] });
+  const [library, setLibrary] = useState<Library>({ prompts: [], categories: [], sharedPrompts: [] });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [busy, setBusy] = useState(false);

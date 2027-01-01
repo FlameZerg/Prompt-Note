@@ -2,15 +2,16 @@
 use super::{apply, Action};
 use sqlx::{sqlite::SqlitePoolOptions, SqlitePool};
 
-async fn database() -> SqlitePool {
+pub(super) async fn database() -> SqlitePool {
     let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
     sqlx::raw_sql(include_str!("../db/schema.sql")).execute(&pool).await.unwrap();
     sqlx::raw_sql(include_str!("../db/002_categories.sql")).execute(&pool).await.unwrap();
+    sqlx::raw_sql(include_str!("../db/003_shared_prompts.sql")).execute(&pool).await.unwrap();
     sqlx::query("INSERT INTO categories VALUES('design','Design',1)").execute(&pool).await.unwrap();
     pool
 }
 fn input(id: Option<String>, content: &str, categories: &[&str]) -> Action {
-    Action::SavePrompt { id, content: content.into(), tags: vec!["代码".into()],
+    Action::SavePrompt { id, content: content.into(), tags: vec!["代码".into()], shared: None,
         category_ids: categories.iter().map(|value| value.to_string()).collect() }
 }
 #[test]
@@ -64,7 +65,7 @@ fn boundary_validation_and_category_protection() {
         assert!(apply(&pool, Action::DeleteCategory { id: "general".into() }).await.is_err());
         apply(&pool, input(None, "keep", &["general", "design"])).await.unwrap();
         apply(&pool, Action::SavePrompt { id: None, content: "remove".into(),
-            tags: vec!["仅此分类".into()], category_ids: vec!["design".into()] }).await.unwrap();
+            tags: vec!["仅此分类".into()], category_ids: vec!["design".into()], shared: None }).await.unwrap();
         apply(&pool, Action::DeleteCategory { id: "design".into() }).await.unwrap();
         let prompts: Vec<(String, String)> = sqlx::query_as("SELECT category_id,content FROM prompts").fetch_all(&pool).await.unwrap();
         assert_eq!(prompts, vec![("general".to_string(), "keep".to_string())]);

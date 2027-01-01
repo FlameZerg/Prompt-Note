@@ -23,7 +23,7 @@ test('前端不可加载任意 SQL 连接或通过 select、execute 绕过 Rust 
   const read = source('../src-tauri/src/read.rs');
   assert.match(read, /pub async fn get_library\(app: AppHandle\)/);
   const queries = [...read.matchAll(/sqlx::query\("([^"]+)"\)/g)].map(match => match[1]);
-  assert.equal(queries.length, 3);
+  assert.equal(queries.length, 4);
   for (const query of queries) assert.match(query, /^SELECT /);
   assert.match(source('../src-tauri/src/lib.rs'), /generate_handler!\[read::get_library,/);
   assert.match(source('../src-tauri/src/store.rs'), /guard\.get\("sqlite:promptnote\.db"\)/);

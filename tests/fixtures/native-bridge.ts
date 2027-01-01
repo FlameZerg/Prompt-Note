@@ -1,6 +1,6 @@
 // 仅由 browser-harness 的测试插件注入，不参与正式构建。
-import type { Category, Prompt } from '../../src/types';
-type Action = { kind: string; id?: string; content?: string; tags?: string[]; categoryIds?: string[]; categoryId?: string; ids?: string[]; name?: string };
+import type { Category, Prompt, SharedPrompt, SharedReference } from '../../src/types';
+type Action = { kind: string; id?: string; content?: string; tags?: string[]; categoryIds?: string[]; categoryId?: string; ids?: string[]; name?: string; shared?: SharedReference | null; revision?: number | null };
 const categories: Category[] = [
   { id: 'general', name: 'General', position: 0 },
   { id: 'design', name: '产品设计', position: 1 },
@@ -19,7 +19,7 @@ const prompts: Prompt[] = Array.from({ length: promptCount }, (_, index) => ({
   isFavorite: index % 3 === 0, dateCreated: '2026-11-15T08:00:00Z', dateModified: '2026-11-15T08:00:00Z',
 }));
 const bridge = {
-  library: { categories, prompts },
+  library: { categories, prompts, sharedPrompts: [] as SharedPrompt[] },
   clipboard: '', copies: 0, mutations: 0, tray: null as unknown, fail: '',
   // 精确延迟一次初始读取，复现 StrictMode 旧请求晚于保存返回的竞态。
   holdNextRead: (window as Window & { __holdInitialRead?: boolean }).__holdInitialRead === true,
@@ -57,7 +57,23 @@ export async function invoke<T>(command: string, args?: Record<string, unknown>)
   if (command !== 'mutate_library') throw new Error(`未实现的测试命令：${command}`);
   const action = args?.action as Action;
   bridge.mutations++;
-  if (action.kind === 'saveCategory') {
+  if (action.kind === 'saveSharedPrompt') {
+    const original = bridge.library.sharedPrompts.find(item => item.id === action.id);
+    if (action.id && (!original || original.revision !== action.revision)) throw new Error('共享库版本冲突');
+    const item = { id: original?.id ?? crypto.randomUUID(), name: action.name!, content: action.content!, revision: (original?.revision ?? 0) + 1 };
+    const prompts = bridge.library.prompts.map(prompt => {
+      if (prompt.shared?.id !== item.id) return prompt;
+      const content = prompt.content.slice(0, prompt.shared.start) + item.content + prompt.content.slice(prompt.shared.end);
+      if (Array.from(content).length > 100_000) throw new Error('更新后正文超长');
+      return { ...prompt, content, shared: { ...prompt.shared, end: prompt.shared.start + item.content.length, revision: item.revision } };
+    });
+    bridge.library = { ...bridge.library, prompts, sharedPrompts: original
+      ? bridge.library.sharedPrompts.map(other => other.id === item.id ? item : other)
+      : [...bridge.library.sharedPrompts, item] };
+  } else if (action.kind === 'deleteSharedPrompt') {
+    bridge.library = { ...bridge.library, sharedPrompts: bridge.library.sharedPrompts.filter(item => item.id !== action.id),
+      prompts: bridge.library.prompts.map(prompt => prompt.shared?.id === action.id ? { ...prompt, shared: null } : prompt) };
+  } else if (action.kind === 'saveCategory') {
     const next = action.id ? bridge.library.categories.map(category => category.id === action.id ? { ...category, name: action.name! } : category)
       : [...bridge.library.categories, { id: crypto.randomUUID(), name: action.name!, position: bridge.library.categories.length }];
     bridge.library = { ...bridge.library, categories: next };
@@ -79,7 +95,7 @@ export async function invoke<T>(command: string, args?: Record<string, unknown>)
     const primary = action.categoryIds!.includes(original?.categoryId ?? '') ? original!.categoryId : action.categoryIds![0];
     const next = action.categoryIds!.map(categoryId => ({
       id: categoryId === primary && original ? original.id : crypto.randomUUID(),
-      categoryId, content: action.content!, position: original?.position ?? bridge.library.prompts.length,
+      categoryId, content: action.content!, shared: action.shared ? { ...action.shared } : null, position: original?.position ?? bridge.library.prompts.length,
       tags: action.tags!.map(name => ({ id: name, name, color: '#14786a' })), isFavorite: original?.isFavorite ?? false,
       dateCreated: '2026-11-15T08:00:00Z', dateModified: '2026-11-15T08:00:00Z',
     }));
